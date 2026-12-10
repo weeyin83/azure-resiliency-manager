@@ -1,0 +1,5 @@
+# Local outputs that can contain your IP address or IDs
+deployment-outputs.json
+scripts/*.csv
+*.csv
+__pycache__/
