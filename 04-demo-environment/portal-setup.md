@@ -56,21 +56,28 @@ Why it's built this way:
 
 Steps:
 
+**Monitoring selection:** leave monitoring disabled for all three service groups in this stage, which skips SLIs. If **Yes** is checked, the wizard requires an **Azure Monitor Workspace** and blocks creation when none is selected. Clear the checkbox rather than creating a workspace. Monitoring can be configured later from the service group's monitoring settings.
+
 1. **Resource resiliency > Create service group** (or the **Service Groups** blade > **+ Create**).
    - **Service group ID:** `sg-<i>-events`. **Display name:** `Events business`.
    - **Parent:** the root service group, or the parent an admin delegated to you.
    - **Criticality:** Tier 1.
    - **Members:** none.
+   - **Monitoring:** clear the **Yes** checkbox beside **Monitoring settings**.
    - **Review + Create > Create.**
 2. Create `sg-<i>-tickets`, display name `Ceilidh Tickets`.
    - **Parent:** `Events business`.
    - **Criticality:** **Tier 1**.
    - **Members:** the resource groups `rg-tix-web`, `rg-tix-booking` and `rg-tix-data`, plus the **resource** `ng-tix-shared` from `rg-tix-platform`.
    - Leave `rg-tix-resilience` and `rg-tix-failover` out. They're recovery plumbing, not the app.
+   - **Monitoring:** clear the **Yes** checkbox beside **Monitoring settings**.
+   - **Review + Create > Create.**
 3. Create `sg-<i>-platform`, display name `Shared platform`.
    - **Parent:** root.
    - **Criticality:** **Tier 0**. Tier 0 assigns the zonal goal automatically, which is worth seeing once.
    - **Members:** the resource group `rg-tix-platform`.
+   - **Monitoring:** clear the **Yes** checkbox beside **Monitoring settings**.
+   - **Review + Create > Create.**
 4. Open **Service Groups** and expand the tree. Capture it: it's the shot that explains the hierarchy.
 
 **Spanning subscriptions:** members can come from any subscription in the same tenant. If you have a second lab subscription, add a resource group from it to `sg-<i>-tickets` to show it. Don't move lab resources between subscriptions: a NIC has to be in the same subscription as its VNet.
