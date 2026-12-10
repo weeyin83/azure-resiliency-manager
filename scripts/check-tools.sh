@@ -7,7 +7,7 @@ export AZURE_CORE_CHECK_VERSION=false
 export AZURE_EXTENSION_USE_DYNAMIC_INSTALL=no
 export AZURE_BICEP_USE_BINARY_FROM_PATH=true
 
-for tool in git terraform az bicep gh; do
+for tool in git terraform az bicep gh python3 jq bash curl ssh-keygen; do
     if ! command -v "$tool" > /dev/null 2>&1; then
         printf 'Missing tool: %s. Run the online WSL installer or rebuild the Codespace.\n' "$tool" >&2
         exit 1
@@ -19,6 +19,10 @@ terraform version
 az version --output json
 bicep --version
 gh --version
+python3 --version
+python3 -c 'import sys; assert sys.version_info >= (3, 8), "Python 3.8 or later is required"'
+jq --version
+printf '{"ready":true}\n' | jq --exit-status '.ready == true' > /dev/null
 
 temp_dir="$(mktemp -d)"
 cleanup() {

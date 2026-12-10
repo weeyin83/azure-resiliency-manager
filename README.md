@@ -8,6 +8,25 @@ First prepared 1 December 2026. **Rebuilt 10 December 2026** so the video demos 
 
 ## Start here
 
+### Development container
+
+Open this repository in GitHub Codespaces or use **Dev Containers: Reopen in Container**
+in VS Code (requires Docker and the Dev Containers extension locally).
+After pulling container configuration changes, use **Dev Containers: Rebuild Container**.
+
+The Ubuntu 24.04 container includes Azure CLI with Bicep, Python 3, jq,
+PowerShell with PSScriptAnalyzer, Terraform, GitHub CLI, Git, Bash, curl and
+the OpenSSH client. The Python scripts use only the standard library.
+Startup checks require Python 3.8 or later and verify jq alongside the existing
+infrastructure tools. Existing editor extensions and port 5500 forwarding are retained.
+
+Container setup does not sign in to Azure or deploy resources. Before using the
+lab, run `az login`, select your isolated lab subscription with
+`az account set --subscription <subscription-id>`, and follow the
+[demo prerequisites and deployment steps](04-demo-environment/README.md#deploy).
+Azure CLI extensions needed for optional CLI workflows must be installed explicitly;
+automatic extension installation remains disabled.
+
 | Folder | What's in it | Open first |
 |---|---|---|
 | `01-research` | What IRM does, support matrices, permissions, status, pricing, sources, what's verified versus uncertain. Section 0 has the 10 December findings | `research-report.md` |

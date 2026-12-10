@@ -28,7 +28,7 @@ project_dir="$(dirname -- "$script_dir")"
 printf 'One-time ONLINE setup: installing tools from signed vendor APT repositories.\n'
 sudo -v
 sudo apt-get update --error-on=any
-sudo apt-get install -y --no-install-recommends ca-certificates curl gnupg git
+sudo apt-get install -y --no-install-recommends ca-certificates curl gnupg git python3 jq openssh-client
 sudo install -d -m 0755 /etc/apt/keyrings
 
 temp_dir="$(mktemp -d)"

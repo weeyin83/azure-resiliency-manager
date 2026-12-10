@@ -1,6 +1,8 @@
 {
   "name": "Azure infrastructure and HTML starter",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
   "features": {
     "ghcr.io/devcontainers/features/azure-cli:1": {
       "version": "latest",
