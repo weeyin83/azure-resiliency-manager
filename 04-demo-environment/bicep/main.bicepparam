@@ -10,7 +10,7 @@
 // ============================================================================
 using 'main.bicep'
 
-param location = 'uksouth'
+param location = 'swedencentral'
 param prefix = 'tix'
 
 // Storefront: one instance per zone.
@@ -19,11 +19,11 @@ param zones = [
   '2'
   '3'
 ]
-param webVmSize = 'Standard_B2ats_v2'
+param webVmSize = 'Standard_D2ls_v5'
 param webInstanceCount = 3
 
 // Booking engine: ledger + API, both pinned to zone 1 on purpose.
-param bookingVmSize = 'Standard_B2als_v2'
+param bookingVmSize = 'Standard_D2ls_v5'
 param bookingZone = '1'
 
 // Shared Standard NAT gateway, also zone 1 (a single-zone shared dependency).

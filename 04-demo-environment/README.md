@@ -203,6 +203,7 @@ You should see the storefront answering from zones 1, 2 and 3 and every booking 
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `SkuNotAvailable` or zone errors | Size not offered in a zone for your subscription | Pick another size from `preflight.sh`, for example `Standard_B2ts_v2` or `Standard_B2s_v2` |
+| `ZonalAllocationFailed` | Azure has insufficient live capacity for the requested size in a zone, even if preflight lists it as supported | Change `webVmSize` and/or `bookingVmSize` in `main.bicepparam` to an alternative suggested by Azure (for example `Standard_D2ls_v5`), check availability and quota, then rerun `deploy.sh`. Capacity is not guaranteed by preflight or what-if. Alternative sizes can cost more |
 | `readEnvironmentVariable` error at build | Environment variables not set | Use `deploy.sh`, or export the variables listed in `main.bicepparam` |
 | SQL `InvalidPrincipal` or admin errors | Entra lookup failed (guest or service principal) | Set `TIXLAB_SQL_ADMIN_LOGIN` and `TIXLAB_SQL_ADMIN_OBJECT_ID`, or `deploySql = false` |
 | Role assignment `AuthorizationFailed` | You can't assign roles | Set `assignAutomationRoles = false` and ask an admin to grant the two roles in `access-and-permissions.md` |
