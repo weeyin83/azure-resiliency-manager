@@ -19,6 +19,8 @@ Shot numbers (S01 to S31) refer to `02-video-plan/video-plan.md`. Portal steps r
 - [ ] Screen recorder set to 4K, with an on-screen clock for the drill sessions.
 - [ ] Terminal: large font, dark theme, `traffic-check.py` ready to paste.
 - [ ] Browser profile with only the lab tenant. Notifications off.
+- [ ] `hm-ceilidh-tickets` built (`04-demo-environment/health-models-setup.md`), with the root Healthy and the availability test passing from all five locations.
+- [ ] Mail notifications muted for the drill sessions. The model emails `ag-tix-lab` on every state change, so expect a Sev1 and a resolve per drill.
 - [ ] Two days blocked for the drill sessions, with nothing urgent after the rehearsal.
 
 ## 2. Recording schedule
@@ -121,9 +123,10 @@ Microsoft's docs don't cover these. Write the answers in the issue log. Several 
 | Q4 | Do the plan's **manual step and runbooks run inside the drill's failover stage**? | If not, use fallback F3 and the ALT line |
 | Q5 | Are the failed-over VMs added back to the service group, or do they show `FailedOverResourceNeedsToBeAddedToServiceGroupAndRecoveryPlan`? | If they're flagged, add them by hand (F4) before Reprotect |
 | Q6 | Where do **Failover (Reverse)** and **Reprotect (Reverse)** appear in the run? | Your failback route |
-| Q7 | Does the health model show the probe drop and the VM availability drop clearly? | The "about two thirds" line |
+| Q7 | In `hm-ceilidh-tickets`, does the Storefront go degraded with the probe at about two thirds? How many minutes after bookings stop does Customer can book go red? Do the shut-down booking VMs show Unhealthy or Unknown? | The "about two thirds" and "a few minutes later" lines, and the edit note on the split screen |
 | Q8 | How many confirmed bookings were lost? | It depends on which recovery point the plan uses, and the docs don't say |
 | Q9 | Does a Chaos Studio charge appear the next day? | Cost log |
+| Q10 | Does the drill's **Monitoring** tab offer `hm-ceilidh-tickets`? It lives in `rg-tix-monitoring`, not `rg-tix-resilience`. Answer this at drill definition (session 7), before the rehearsal | If not, build `hm-tix-zone-demo` (portal-setup C2) and use the script's FALLBACK and ALT lines |
 
 ### 5.3 Go/no-go (Gate 1 for the rehearsal, Gate 2 for the take)
 
@@ -133,7 +136,7 @@ All must be true:
 - [ ] Drill readiness is **Ready**, and the plan readiness check is **Ready**.
 - [ ] Both booking VMs: replication **Healthy**, recovery point under 15 minutes old.
 - [ ] `traffic-check.py` running: storefront zones 1, 2, 3, bookings OK with api z1 ledger z1.
-- [ ] The health model is green.
+- [ ] `hm-ceilidh-tickets` is green, and `scripts/break-fix.sh status` shows every service running. No `break-fix.sh` until the run has ended and you're back at baseline.
 - [ ] You know how to restore (5.7) and have **3 hours** free.
 - [ ] Today's cost is logged and accepted.
 - [ ] **Sarah's explicit approval recorded:**
@@ -152,7 +155,8 @@ All must be true:
 5. Select region **UK South**, zone **1**. If you're shown physical zones, use your mapping from `preflight.sh`. Select **Execute fault injection**.
 6. **Fault Injection stage.** Watch for:
    - the zone 1 storefront instance stopping
-   - the health model's probe signal dropping to about two thirds
+   - the Storefront going **degraded** in `hm-ceilidh-tickets`, with the probe signal at about two thirds
+   - a few minutes later, **Customer can book** going red and the Sev1 email arriving (note the time for the results log)
    - the checker showing the storefront only from zones 2 and 3
    - bookings going **DOWN** (api-unreachable)
    - the storefront page saying "Bookings unavailable"
@@ -247,15 +251,18 @@ Use these if something doesn't behave. Always tell viewers what was and wasn't t
 | Plan readiness **Needs Attention** | Replication unhealthy, or new resources in the group | Fix replication; re-run the readiness check; read the code shown |
 | Runbook fails "No running copy of vm-tix-ledger" | It ran before the VM started, or the Automation identity can't read `rg-tix-failover` | Check the role assignments; re-run the runbook |
 | Runbook fails "More than one running copy" | Both zone 1 and zone 2 copies running | 5.7 step 4, then re-run |
-| Runbook fails on `Get-AutomationVariable` | Variables missing | Redeploy the Bicep (it creates them) |
+| Runbook fails on `Get-AutomationVariable` | Variables missing | Redeploy with `deploy.sh` at baseline (it creates them) |
 | Runbook job doesn't start from the plan | Plan identity lacks **Automation Job Operator** | portal-setup C3 |
 | Bookings stay down after the API record changes | DNS cache, or the API's own ledger lookup | Wait 10 seconds (TTL). Check the ledger record too. Restart `tix-api` with run-command if needed |
 | Drill readiness lists missing roles | Drill identity not set up | **Assess role assignment readiness**, then refresh |
-| Health model shows nothing | Its identity has no Reader | portal-setup C2 step 2 |
+| Health model shows nothing | Its identity has no Reader | `hm-ceilidh-tickets`: `scripts/grant-healthmodel-access.sh`. `hm-tix-zone-demo`: portal-setup C2 step 2 |
+| Customer can book is red before the drill starts | A service is still stopped, or the availability test's NSG rule is missing | `scripts/break-fix.sh restore`, then `status`. If `nsg-tix-web` has no `Allow-HTTP-From-AppInsights-Availability` rule, rerun `deploy.sh` at baseline |
 
 ## 8. Cleanup
 
 Run `04-demo-environment/scripts/cleanup.sh` the same day you finish, after restoring to baseline. The order, the leftover-charge list and the cost table are in `costs-and-cleanup.md`.
+
+`cleanup.sh` also removes `rg-tix-monitoring` and the health model's role assignments, so run it only once both videos are recorded.
 
 ## 9. Logs to fill in
 
@@ -273,10 +280,10 @@ Section 5.3.
 
 ### Results log (fills the script)
 
-| Run | Storefront outages | Booking outage (start, end, duration) | Ledger zone path | Lost bookings | Notes |
-|---|---|---|---|---|---|
-| Rehearsal | | | | | |
-| Recorded | | | | | |
+| Run | Storefront outages | Booking outage (start, end, duration) | Customer can book red (time, minutes after bookings stopped) | Ledger zone path | Lost bookings | Notes |
+|---|---|---|---|---|---|---|
+| Rehearsal | | | | | | |
+| Recorded | | | | | | |
 
 ### Issue log (answers to 5.2 and anything else the docs didn't predict)
 
@@ -291,3 +298,4 @@ Section 5.3.
 | Q7 | | | |
 | Q8 | | | |
 | Q9 | | | |
+| Q10 | | | |

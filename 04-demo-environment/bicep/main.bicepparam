@@ -48,5 +48,10 @@ param sqlEntraAdminPrincipalType = 'User'
 
 param assignAutomationRoles = true
 
+// Health models demo: workspace, Application Insights, one availability test,
+// an email action group and one NSG rule. scripts/deploy.sh sets the email.
+param deployMonitoring = true
+param alertEmail = readEnvironmentVariable('TIXLAB_ALERT_EMAIL', '')
+
 param ownerTag = readEnvironmentVariable('TIXLAB_OWNER', 'techielass')
 param expiresOn = readEnvironmentVariable('TIXLAB_EXPIRES_ON', '2026-12-31')

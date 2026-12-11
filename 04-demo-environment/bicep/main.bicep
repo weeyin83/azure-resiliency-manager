@@ -20,12 +20,20 @@
 //                     you create the usage plan and health model.
 //   rg-<p>-failover   Empty. Site Recovery failover target (it must be a
 //                     different resource group from the source VMs).
+//   rg-<p>-monitoring For the Azure Monitor health models demo: Log Analytics,
+//                     Application Insights with one availability test that
+//                     checks a customer can book, and an email action group.
+//                     Plus one NSG rule (in platform.bicep) so the test can
+//                     reach the storefront. Turn off with deployMonitoring.
 //
-// NOT deployed here (portal or CLI, see ../portal-setup.md): service groups
-// and membership, goals, usage plan, Site Recovery replication, recovery
-// plan, health model and the drill. Several of those start IRM billing.
+// One deployment, two demos. NOT deployed here (portal or CLI):
+//   IRM demo (../portal-setup.md): service groups and membership, goals,
+//     usage plan, Site Recovery replication, recovery plan and the drill.
+//     Several of those start IRM billing.
+//   Health models demo (../health-models-setup.md): the health model itself.
 //
-// Nothing in this template injects a fault or runs a drill.
+// Nothing in this template injects a fault or runs a drill. Redeploying it
+// over a running lab is safe at baseline: what-if first (scripts/deploy.sh).
 // Deploy with scripts/deploy.sh (build, validate, what-if, confirm).
 // ============================================================================
 
@@ -142,6 +150,33 @@ param sqlEntraAdminPrincipalType string = 'User'
 @description('Grant the Automation account identity Reader on the booking and failover groups and Private DNS Zone Contributor on the zone. Needs Role Based Access Control Administrator (or Owner) when you deploy.')
 param assignAutomationRoles bool = true
 
+// ---------- Monitoring (Azure Monitor health models demo) ---------------------------
+
+@description('Deploy the monitoring pieces the health models demo uses. Harmless for the IRM demo; the IRM drill can use the same health model.')
+param deployMonitoring bool = true
+
+param monitoringResourceGroupName string = 'rg-${prefix}-monitoring'
+
+@description('Where health model alerts are emailed. Empty means the action group has no receivers.')
+param alertEmail string = ''
+
+@description('Availability test locations. Five is Microsoft\'s recommended minimum. These are UK South, UK West, North Europe, West Europe and France Central.')
+param availabilityTestLocations array = [
+  'emea-ru-msa-edge'
+  'emea-se-sto-edge'
+  'emea-gb-db3-azr'
+  'emea-nl-ams-azr'
+  'emea-fr-pra-edge'
+]
+
+@description('Seconds between test runs from EACH location. 300 with five locations is about one check a minute.')
+@allowed([
+  300
+  600
+  900
+])
+param availabilityTestFrequencySeconds int = 300
+
 // ---------- Tags ----------------------------------------------------------------------
 
 @description('Who owns this lab. Added as a tag to everything.')
@@ -205,6 +240,12 @@ resource failoverRg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   tags: union(tags, { tier: 'failover-target' })
 }
 
+resource monitoringRg 'Microsoft.Resources/resourceGroups@2024-03-01' = if (deployMonitoring) {
+  name: monitoringResourceGroupName
+  location: location
+  tags: union(tags, { tier: 'monitoring' })
+}
+
 // ---------- Shared platform ----------------------------------------------------------------
 
 module platform 'modules/platform.bicep' = {
@@ -221,6 +262,7 @@ module platform 'modules/platform.bicep' = {
     dnsZoneName: dnsZoneName
     ledgerPrivateIp: ledgerPrivateIp
     apiPrivateIp: apiPrivateIp
+    allowAvailabilityTests: deployMonitoring
     tags: tags
   }
 }
@@ -361,6 +403,27 @@ module automationDnsContributor 'modules/dns-zone-role.bicep' = if (assignAutoma
   ]
 }
 
+// ---------- Monitoring (health models demo) ---------------------------------------------------------
+// The health model itself is built in the portal (../health-models-setup.md).
+
+module monitoring 'modules/monitoring.bicep' = if (deployMonitoring) {
+  name: '${prefix}-monitoring'
+  scope: resourceGroup(monitoringResourceGroupName)
+  params: {
+    location: location
+    prefix: prefix
+    storefrontAddress: web.outputs.publicIpAddress
+    alertEmail: alertEmail
+    testLocations: availabilityTestLocations
+    testFrequencySeconds: availabilityTestFrequencySeconds
+    availabilityTestIdentifier: 'CeilidhTicketsBookingCheck'
+    tags: union(tags, { tier: 'monitoring' })
+  }
+  dependsOn: [
+    monitoringRg
+  ]
+}
+
 // ---------- Outputs ---------------------------------------------------------------------------------
 
 output storefrontUrl string = 'http://${web.outputs.publicIpAddress}/'
@@ -383,3 +446,8 @@ output lrsStorageAccountName string = data.outputs.lrsStorageAccountName
 output sqlServerName string = data.outputs.sqlServerName
 output recoveryVaultName string = resilience.outputs.recoveryVaultName
 output automationAccountName string = resilience.outputs.automationAccountName
+output monitoringResourceGroup string = deployMonitoring ? monitoringResourceGroupName : ''
+output appInsightsName string = deployMonitoring ? monitoring.outputs.appInsightsName : ''
+output availabilityTestName string = deployMonitoring ? monitoring.outputs.webTestName : ''
+output availabilityTestUrl string = deployMonitoring ? monitoring.outputs.testedUrl : ''
+output actionGroupName string = deployMonitoring ? monitoring.outputs.actionGroupName : ''

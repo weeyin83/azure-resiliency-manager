@@ -48,7 +48,7 @@ PROVIDERS=(
   Microsoft.RecoveryServices Microsoft.Automation
   Microsoft.Management Microsoft.AzureResilienceManagement
   Microsoft.Chaos Microsoft.Insights Microsoft.OperationalInsights
-  Microsoft.CloudHealth Microsoft.Relationships
+  Microsoft.CloudHealth Microsoft.Relationships Microsoft.AlertsManagement
 )
 for ns in "${PROVIDERS[@]}"; do
   state="$(az provider show --namespace "$ns" --query registrationState -o tsv 2>/dev/null || echo NotFound)"

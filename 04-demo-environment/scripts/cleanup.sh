@@ -9,15 +9,16 @@
 #   2. Make sure the booking VMs are back in zone 1, then undo Site Recovery
 #      (a vault with replicated items blocks deletion).
 #   3. Delete the service groups, children first (this never deletes resources).
-#   4. Delete the resource groups. App groups first, platform last, because
-#      the app's NICs sit on the platform VNet.
+#   4. Delete the resource groups. App and monitoring groups first, platform
+#      last, because the app's NICs sit on the platform VNet. Any health model
+#      identity's role assignments are removed first.
 #   5. Check for anything left behind.
 # ============================================================================
 set -euo pipefail
 
 PREFIX="${PREFIX:-tix}"
 INITIALS="${INITIALS:-}"
-APP_RGS=("rg-${PREFIX}-web" "rg-${PREFIX}-booking" "rg-${PREFIX}-failover" "rg-${PREFIX}-data")
+APP_RGS=("rg-${PREFIX}-monitoring" "rg-${PREFIX}-web" "rg-${PREFIX}-booking" "rg-${PREFIX}-failover" "rg-${PREFIX}-data")
 LAST_RGS=("rg-${PREFIX}-resilience" "rg-${PREFIX}-platform")
 DRILL_RG="${DRILL_RG:-AzureResilienceManagementDrills}"
 VAULT="rsv-${PREFIX}-z2z"
@@ -41,12 +42,30 @@ In the portal, on the Ceilidh Tickets service group:
   c) Usage Plans: remove the enrolment. Then delete the usage plan resource in ${RES_RG}.
   d) Goals and Recommendations: remove goal assignments on all three service
      groups (free once unenrolled, but tidy).
-  e) Health model in ${RES_RG}: it's deleted with the resource group in stage 4.
+  e) Health models (hm-ceilidh-tickets in rg-${PREFIX}-monitoring, or
+     hm-tix-zone-demo in ${RES_RG}): their role assignments are removed below,
+     and the models go with their resource groups in stage 4.
 CLI help, if you prefer (check flags first):
   az resiliency drill delete --help
   az resiliency recovery-plan delete --help
 STEPS
 confirm "Have you completed a) to c)?" || exit 0
+
+# Health model identities hold Reader on the lab groups. Remove those role
+# assignments before the identities go, or they're left as "Identity not found".
+for rg in "rg-${PREFIX}-monitoring" "$RES_RG"; do
+  az group exists -n "$rg" | grep -q true || continue
+  for id in $(az resource list -g "$rg" --resource-type Microsoft.CloudHealth/healthmodels --query "[].id" -o tsv 2>/dev/null); do
+    pid="$(az resource show --ids "$id" --query identity.principalId -o tsv 2>/dev/null || true)"
+    [[ -z "$pid" ]] && continue
+    echo "Role assignments held by health model ${id##*/}:"
+    az role assignment list --assignee "$pid" --all --query "[].{role:roleDefinitionName, scope:scope}" -o table
+    if confirm "Remove them?"; then
+      az role assignment list --assignee "$pid" --all --query "[].id" -o tsv | \
+        while read -r ra; do az role assignment delete --ids "$ra"; done
+    fi
+  done
+done
 
 # ---------------------------------------------------------------------------
 echo
@@ -97,7 +116,7 @@ delete_rg() {
   fi
 }
 for rg in "${APP_RGS[@]}"; do delete_rg "$rg"; done
-echo "Waiting for the app resource groups to go (their NICs use the platform VNet)..."
+echo "Waiting for the app and monitoring resource groups to go (the app's NICs use the platform VNet)..."
 for rg in "${APP_RGS[@]}"; do
   az group wait --deleted -n "$rg" 2>/dev/null || true
 done
