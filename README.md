@@ -31,8 +31,8 @@ automatic extension installation remains disabled.
 |---|---|---|
 | `01-research` | What IRM does, support matrices, permissions, status, pricing, sources, what's verified versus uncertain. Section 0 has the 10 December findings | `research-report.md` |
 | `02-video-plan` | Title, the three-question narrative, timings, 3-day recording order, shot list, YouTube description | `video-plan.md` |
-| `03-youtube-script` | The spoken script with directions, ALT lines and measured length (1,203 words, about 9:28 to 10:03) | `youtube-script.md` |
-| `04-demo-environment` | The Ceilidh Tickets lab in Bicep, the app, the DNS runbook, scripts, portal set-up, least-privilege access | `README.md`, then `portal-setup.md` |
+| `03-youtube-script` | The spoken script with directions, ALT lines and measured length (1,244 words, about 9:45 to 10:20) | `youtube-script.md` |
+| `04-demo-environment` | The Ceilidh Tickets lab: one Bicep deployment for both demos, the app, the DNS runbook, scripts, a portal guide per demo, least-privilege access | `README.md`, then `portal-setup.md` (IRM) or `health-models-setup.md` (health models) |
 | `05-demo-runbook` | Recording steps, validation, the safe drill plan with approval gates and rehearsal questions, fallbacks, troubleshooting, costs and cleanup | `demo-runbook.md` |
 
 ## Seven things to know before you start
@@ -41,7 +41,7 @@ automatic extension installation remains disabled.
 2. **Posture, goals and recommendations are free.** Drills and recovery plans need a usage plan, billed hourly **per enrolled service group since 1 December 2026**. Enrolled with goals alone still counts.
 3. **I still couldn't find the usage plan rate** (checked again on 10 December). Confirm it before you enrol.
 4. **The lab is bigger:**
-   - six resource groups and three service groups
+   - seven resource groups (one holds the health models demo's monitoring) and three service groups
    - two single-zone VMs that fail over in order
    - a shared single-zone NAT gateway
 
@@ -66,3 +66,7 @@ The video goes through the features in order:
    - accept the SQL cost
 3. **A recovery plan** brings the ledger back before the API. It has a manual split-brain check, and runbooks that repoint DNS to the failed-over VMs' new IPs.
 4. **An Availability Zone Down Drill** takes zone 1 away. The storefront stays up and bookings go down until the plan brings them back in zone 2. A traffic checker measures the booking outage and how many confirmed bookings didn't make it across.
+
+## A second demo on the same lab
+
+The lab also runs an **Azure Monitor health models** demo: a health model built from the same Ceilidh Tickets service group, with an availability test that only passes when a customer can book. Its monitoring pieces deploy with the rest of the lab, and its guide is [04-demo-environment/health-models-setup.md](04-demo-environment/health-models-setup.md). The IRM drill can use the same health model as its monitor.

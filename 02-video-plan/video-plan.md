@@ -30,7 +30,7 @@ The hook turns it into three questions, and each third of the video answers one:
 |---|---|---|
 | Which bits would survive losing zone one? | Service groups + zonal goal = posture | 1:52 to 4:11 |
 | What do I do about the bits that wouldn't? | Recommendations: fix, hand over, exclude, accept. Site Recovery + recovery plan | 4:11 to 6:21 |
-| How do I prove it before a real outage does? | Availability Zone Down Drill, with measured downtime and lost bookings | 6:21 to 8:35 |
+| How do I prove it before a real outage does? | Availability Zone Down Drill, with measured downtime and lost bookings | 6:21 to 8:53 |
 
 The **NAT gateway** is the thread that ties it together:
 - **Hook:** it's mentioned as sitting in zone one.
@@ -75,10 +75,10 @@ Measured from the script with code, at 140 words per minute, plus demo-only mome
 | 3:02 | Goals and posture | 143 |
 | 4:11 | Recommendations | 129 |
 | 5:13 | Recovery orchestration | 145 |
-| 6:21 | The drill | 229 |
-| 8:35 | Costs and limits | 132 |
-| 9:32 | Close | 63 |
-| **10:03** | **End** (about 9:28 at 150 wpm) | **1,203** |
+| 6:21 | The drill | 270 |
+| 8:53 | Costs and limits | 132 |
+| 9:49 | Close | 63 |
+| **10:20** | **End** (about 9:45 at 150 wpm) | **1,244** |
 
 **Length confirmed:** one video of about 10 minutes (Sarah, 10 December 2026). No split.
 
@@ -95,13 +95,13 @@ Posture and recommendations take hours to refresh. The paid stage should be as s
 
 | When | Session | What you capture | Edit section |
 |---|---|---|---|
-| Day 0, afternoon | Deploy | `deploy.sh`, `publish-runbook.sh`, traffic check passes. Nothing recorded except optional B-roll of the storefront | n/a |
+| Day 0, afternoon | Deploy | `deploy.sh`, `publish-runbook.sh`, traffic check passes. The same deployment creates the health models demo's monitoring pieces: check the availability test is passing. Nothing recorded except optional B-roll of the storefront | n/a |
 | Day 1, morning | 1 | Storefront bouncing between zones with bookings climbing; Resiliency overview; subscription-wide Resource resiliency tab | Hook, What it is |
 | Day 1, morning | 2 | Create the three service groups and members; tree view; assign goals on Ceilidh Tickets and Events business; check the Tier 0 auto-goal | Service groups, Goals |
 | Day 1, after a few hours | 3 | **Before** posture on all three groups; parent roll-up; exclude the exports storage; **recommendations** for the booking VMs, NAT gateway and SQL | Goals, Recommendations |
 | Day 1, late afternoon | 4 | Enable Site Recovery zone-to-zone on the ledger, then the API (B-roll, sped up). Leave it to replicate overnight | Recommendations (fix) |
 | Day 2, morning | 5 | Rediscover; **after** posture (both VMs green, "VM with cross-zone recovery") | Recommendations (after) |
-| Day 2, morning | 6 | **Paid starts.** Usage plan; health model; recovery plan (resources, groups, actions, readiness) | Recovery orchestration |
+| Day 2, morning | 6 | **Paid starts.** Usage plan; recovery plan (resources, groups, actions, readiness). No health model to build: the drill reuses `hm-ceilidh-tickets` | Recovery orchestration |
 | Day 2, midday | 7 | Drill definition until Ready (B-roll of every pane) | Drill set-up |
 | Day 2, afternoon | 8 | **Rehearsal drill** (approval gate 1), full run, then fail back and reprotect to baseline. Note every behaviour the docs don't cover | Not used, or B-roll |
 | Day 3, morning | 9 | **Recorded drill** (approval gate 2), split screen with the traffic check; runbook job output; report | Drill, Recovery orchestration |
@@ -109,6 +109,8 @@ Posture and recommendations take hours to refresh. The paid stage should be as s
 | Day 3 | 11 | Restore, unenrol and clean up the same day | n/a |
 
 Allow three days. Most of that is waiting for posture, replication and reprotect, not your time.
+
+**Recording the health models video too?** Build `hm-ceilidh-tickets` and record that video on Day 1, before Site Recovery goes on in session 4 (see the health models video plan). Keep the model: it's the drill's monitor on Day 2. From Day 2 onwards, use only `break-fix.sh status` and `restore`, never its breaking commands.
 
 ## Shot list
 
@@ -133,7 +135,7 @@ Allow three days. Most of that is waiting for posture, replication and reprotect
 | S17 | Site Recovery: between availability zones = Yes, target RG rg-tix-failover | B-roll, sped up |
 | S18 | Posture after: ledger and API "VM with cross-zone recovery" | Proof the fix registered |
 | S19 | Usage plan "Create and Upgrade" | Blur the subscription ID |
-| S20 | Health model with the load balancer and VM signals | Before and during the drill |
+| S20 | `hm-ceilidh-tickets` Graph view: root, Storefront and Customer can book, all healthy, then Storefront degraded and Customer can book red | Before and during the drill. Built for the health models video, so there's nothing to set up |
 | S21 | Recovery plan Resources: 2 VMs included, HA resources excluded automatically | The orchestration-versus-protection shot |
 | S22 | Manage groups: ledger first, booking-api second; actions listed | Zoom on the manual step's description |
 | S23 | Plan readiness check: Ready | |
@@ -194,8 +196,8 @@ CHAPTERS
 4:11 Recommendations
 5:13 Recovery orchestration plans
 6:21 Availability Zone Down Drill
-8:35 Costs and limitations
-9:32 Wrap up
+8:53 Costs and limitations
+9:49 Wrap up
 (re-time after the edit)
 
 LINKS
@@ -212,6 +214,7 @@ NAT gateway StandardV2: https://learn.microsoft.com/en-us/azure/nat-gateway/nat-
 MORE FROM ME
 What is Chaos Engineering? https://www.techielass.com/what-is-chaos-engineering/
 Deploying an Azure VM into an Availability Zone with Terraform: https://www.techielass.com/azure-vm-in-availability-zone-terraform/
+Azure Monitor health models, with the same app: <link once live>
 
 #Azure #Resiliency #AvailabilityZones
 ```

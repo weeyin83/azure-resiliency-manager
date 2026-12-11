@@ -1,4 +1,6 @@
-# Portal setup: everything Bicep doesn't do
+# IRM demo: portal setup (everything Bicep doesn't do)
+
+This is the Infrastructure Resiliency Manager demo. The health models demo on the same lab has its own guide: [health-models-setup.md](health-models-setup.md).
 
 Work through this in order after `deploy.sh` and `publish-runbook.sh` finish. The stages are split by cost:
 
@@ -191,6 +193,8 @@ If enabling replication fails on the agent or kernel, check the Site Recovery su
 
 ### C2. Health model (the drill needs one, or an SLI)
 
+> **Built `hm-ceilidh-tickets` for the health models demo?** Use it on the drill's Monitoring tab (C4) and skip this step. See [health-models-setup.md](health-models-setup.md). It already has Reader on `rg-tix-failover`.
+
 1. Portal search: **Health models > Create**.
    - Resource group: `rg-tix-resilience`.
    - Name: `hm-tix-zone-demo`.
@@ -281,7 +285,7 @@ The manual step does real work. It's the split-brain check you'd do in a real ou
    | ZRS storage | None expected | n/a |
 
    Fault duration: **10 minutes** (the default) for the rehearsal. The runbook explains when to change it.
-9. **Settings > Monitoring:** select `hm-tix-zone-demo`.
+9. **Settings > Monitoring:** select `hm-ceilidh-tickets` if you built it for the health models demo, otherwise `hm-tix-zone-demo`. Use the same model for the rehearsal and the recording. The two measure downtime differently: `hm-ceilidh-tickets` goes unhealthy when customers can't book, while `hm-tix-zone-demo` follows the load balancer and VM signals, so the drill's numbers won't match if you switch.
 10. **Overview > Resync and check readiness.** Fix anything listed until the status shows **Ready**. Refresh after every edit.
 11. **Stop here.** Execution is in the demo runbook and needs your go-ahead on the day.
 

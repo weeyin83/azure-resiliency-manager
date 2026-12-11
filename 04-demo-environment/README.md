@@ -1,12 +1,32 @@
 # Demo environment: "Ceilidh Tickets"
 
-A small ticket-booking app in **UK South**, built so that all three of the bigger IRM features get a real demo:
+A small ticket-booking app in **UK South**. One Bicep deployment builds it, and two separate demos run on top of it. Each demo has its own portal guide, and neither needs a deployment of its own.
+
+| Demo | Guide | What it shows |
+|---|---|---|
+| **Infrastructure Resiliency Manager** | [portal-setup.md](portal-setup.md) | Service groups, goals and recommendations, a recovery plan and an Availability Zone Down Drill |
+| **Azure Monitor health models** | [health-models-setup.md](health-models-setup.md) | A health model built from the same service group, with one signal from the customer's side, and two reversible breaks |
+
+## The IRM demo
+
+The lab was built so that all three of the bigger IRM features get a real demo:
 
 - **Service groups:** a parent group, an app group spanning several resource groups, a shared platform group, and a shared resource that sits in two groups.
 - **Recovery orchestration:** two VMs that depend on each other, failed over **in order** across two recovery groups. There's a manual step and a runbook that does real work: it repoints DNS.
 - **Availability Zone Down Drill:** several fault types at once. There's a storefront that should shrug off the outage and a back end that shouldn't. You can measure downtime and data loss from the customer's side.
 
-> **Lab only.** Use an isolated subscription or resource groups, with no production resources and no real data. Nothing in this folder runs a drill or injects a fault. Drills are started by hand in the portal, after you've approved it (see `../05-demo-runbook/demo-runbook.md`).
+## The health models demo
+
+The same app, seen through Azure Monitor health models:
+
+- **Discovery from the Ceilidh Tickets service group** gives the model the inventory in minutes.
+- **Generic entities and impact settings** give it the app's shape: Storefront, Bookings and Shared platform.
+- **An availability test with a content match** gives it a signal that measures a booking: `GET /zone` passes only when the page says `booking=ok`.
+- **Two reversible breaks** with `scripts/break-fix.sh`: losing one storefront zone (degraded), then bookings down while every resource stays green (unhealthy, and an email).
+
+The IRM drill can use the same health model as its monitor (`portal-setup.md`, C4).
+
+> **Lab only.** Use an isolated subscription or resource groups, with no production resources and no real data. Nothing in this folder runs a drill or injects a fault. Drills are started by hand in the portal, after you've approved it (see `../05-demo-runbook/demo-runbook.md`). `scripts/break-fix.sh` stops services, or the ledger VM if you ask it to, and every breaking step asks first.
 
 ## What changed from the first version
 
@@ -62,7 +82,14 @@ flowchart LR
     rsv[Recovery Services vault]
     aa[Automation<br/>DNS runbooks]
   end
+  subgraph MON[rg-tix-monitoring: health models demo]
+    appi[Application Insights<br/>availability test]
+    law[(Log Analytics)]
+    ag[Action group<br/>email]
+  end
   fo[rg-tix-failover<br/>failed-over VMs land here, zone 2]
+  appi -. GET /zone, looks for booking=ok .-> pip
+  appi --> law
   w1 & w2 & w3 -->|api.tix.internal:8080| api
   api -->|ledger.tix.internal:8081| led
   led -. Site Recovery zone-to-zone .-> rsv
@@ -106,10 +133,13 @@ Each tier is a small Python web server (standard library only, so nothing is ins
 | `rsv-tix-z2z` | Recovery Services vault | Outside the service groups | Site Recovery for the two booking VMs |
 | `aa-tix-recovery` | Automation, system identity, local auth off | Outside the service groups | Runs `Update-TixDns-Ledger` and `Update-TixDns-Api` as recovery plan post-steps |
 | `rg-tix-failover` | Empty resource group | n/a | Site Recovery's failover target (it must differ from the source group) |
+| `log-tix-lab` | Log Analytics workspace, 30-day retention | Outside the service groups | Health models demo: behind Application Insights |
+| `appi-tix-storefront` + `avail-tix-booking` | Application Insights with one Standard availability test, 5 locations every 5 minutes | Outside the service groups | Health models demo: the "Customer can book" signal |
+| `ag-tix-lab` | Action group, emails you | Outside the service groups | Health models demo: alerts from the model's root |
 
 The SQL database and storage accounts aren't used by the app. They're there so goals and recommendations have a realistic spread of gaps. Say so if anyone asks.
 
-### How each feature uses the lab
+### How the IRM demo uses the lab
 
 | Feature | What you show | Resources involved |
 |---|---|---|
@@ -119,6 +149,27 @@ The SQL database and storage accounts aren't used by the app. They're there so g
 | **Exclusion** | `stexport...` excluded, with "Zone resiliency not required" as the reason | LRS storage |
 | **Recovery plan** | Group 1: ledger (pre-step: manual "confirm zone 1 ledger is stopped"; post-step: DNS runbook). Group 2: API (post-step: DNS runbook). Readiness check | Booking VMs, vault, Automation, DNS |
 | **Drill** | Faults on the scale set, load balancer and booking VMs. Failover through the plan, reprotect, report. Health model plus the traffic checker | Everything in the app group |
+
+### How the health models demo uses the lab
+
+| Lab resource | In the health model | Signal |
+|---|---|---|
+| Service group **Ceilidh Tickets** | The discovery rule | n/a |
+| `lbe-tix-web` (probe on `/health`, which only checks the web server) | Under **Storefront** | Health Probe Status, Data Path Availability |
+| 3 storefront VMs | Under **Storefront**, impact **Limited** | VM Availability, plus recommended |
+| `vm-tix-api`, `vm-tix-ledger` | Under **Bookings** | VM Availability, plus recommended |
+| `ng-tix-shared` | Under **Shared platform**, impact **Limited** | Datapath Availability |
+| `appi-tix-storefront` | **Customer can book**, under Bookings | Availability (the availability test) |
+| SQL Basic, ZRS and LRS storage | Only in the discovery branch, which is **Suppressed** | Recommended |
+
+### Running both demos on one lab
+
+| What | Effect | What to do |
+|---|---|---|
+| `rg-tix-monitoring` | It isn't in any service group, so IRM posture, recommendations and drill scope don't change. The subscription-wide **Resource resiliency** view may list it | Nothing |
+| The drill's monitor | `hm-ceilidh-tickets` counts downtime as "customers can't book". A separate `hm-tix-zone-demo` follows the load balancer and VM signals | Pick one and use it for the rehearsal and the recording |
+| Alerts during a drill | The root goes Unhealthy until failover, and `ag-tix-lab` emails you once per state change | Mute mail while recording |
+| `scripts/break-fix.sh` | It can power off the ledger VM, which Site Recovery protects | Never run it during a drill. Record the health models demo before the drill or after failback |
 
 ### Security choices
 
@@ -134,6 +185,7 @@ The SQL database and storage accounts aren't used by the app. They're there so g
   - Local auth is disabled.
   - Its identity has **Reader** on the booking and failover groups only.
   - It has **Private DNS Zone Contributor** on the one zone, and nothing else.
+- Health models demo: one extra rule on `nsg-tix-web` opens port 80 to the `ApplicationInsightsAvailability` service tag. Those IPs are **shared with other customers' tests** (Microsoft says so), so anyone's availability test could reach the storefront. That's acceptable for a lab with no real data. The test sends `X-Customer-InstanceId: ApplicationInsightsAvailability:CeilidhTicketsBookingCheck`; a real app should check it. Set `deployMonitoring = false` and the rule isn't created.
 - Everything is tagged `project=irm-youtube-demo`, with `owner`, `expiresOn` and `do-not-use-for-production=true`.
 
 ## Files
@@ -141,13 +193,15 @@ The SQL database and storage accounts aren't used by the app. They're there so g
 ```
 04-demo-environment/
   bicep/
-    main.bicep                  subscription scope: 6 resource groups + modules + role assignments
+    main.bicep                  subscription scope: 7 resource groups + modules + role assignments
     main.bicepparam             parameters; personal values come from environment variables
     modules/platform.bicep      NSGs, VNet, NAT gateway (zone 1), private DNS zone and records
     modules/web-tier.bicep      zone-redundant public IP, Standard LB, Flexible scale set across zones
     modules/booking-vm.bicep    one zonal VM with a static IP (used for the ledger and the API)
     modules/data-tier.bicep     ZRS + LRS storage, SQL Basic (Entra-only)
     modules/resilience.bicep    Recovery Services vault, Automation account and its variables
+    modules/monitoring.bicep    health models demo: Log Analytics, Application Insights,
+                                availability test, action group
     modules/rg-role-assignment.bicep, modules/dns-zone-role.bicep
     cloud-init/web-server.yaml  storefront
     cloud-init/booking-api.yaml booking API
@@ -160,9 +214,12 @@ The SQL database and storage accounts aren't used by the app. They're there so g
     servicegroup-cli.sh         optional CLI alternative for the service group hierarchy (untested)
     traffic-check.py / .ps1     storefront + booking checks, outages and lost bookings
     get-lab-prices.py           current GBP list prices from the Retail Prices API
-    cleanup.sh                  staged, confirm-each-step cleanup
-  portal-setup.md               everything Bicep doesn't do, in order
-  access-and-permissions.md     least-privilege roles, identities, temporary access
+    break-fix.sh                health models demo: reversible breaks, logged with UTC times
+    grant-healthmodel-access.sh health models demo: Reader roles for the model's identity
+    cleanup.sh                  staged, confirm-each-step cleanup (both demos)
+  portal-setup.md               IRM demo: everything Bicep doesn't do, in order
+  health-models-setup.md        health models demo: building the model in the portal
+  access-and-permissions.md     least-privilege roles and identities, both demos
 ```
 
 ## Deploy
@@ -187,6 +244,7 @@ REGISTER=true ./preflight.sh
 
 # 3. Deploy. Shows a what-if and asks before creating anything.
 #    Optional: TIXLAB_ALLOWED_SOURCE=203.0.113.10/32  TIXLAB_EXPIRES_ON=2026-12-31
+#              TIXLAB_ALERT_EMAIL=you@example.com  (health model alerts; defaults to your account's mail)
 ./deploy.sh
 
 # 4. Publish the DNS runbooks, then test one with DryRun = True in the portal.
@@ -196,7 +254,21 @@ REGISTER=true ./preflight.sh
 python3 traffic-check.py "$(jq -r .trafficCheckBaseUrl.value ../deployment-outputs.json)" --count 20
 ```
 
-You should see the storefront answering from zones 1, 2 and 3 and every booking succeeding, with the API and ledger in zone 1. Then work through [portal-setup.md](portal-setup.md).
+You should see the storefront answering from zones 1, 2 and 3 and every booking succeeding, with the API and ledger in zone 1. Then pick a demo: [portal-setup.md](portal-setup.md) for IRM, or [health-models-setup.md](health-models-setup.md) for health models. Give the availability test 10 to 15 minutes before you start the health models demo.
+
+The monitoring pieces cost about $1.02 a day at list price, most of it the availability test (5 locations x every 5 minutes = 1,440 runs a day at $0.0005 a run). Set `deployMonitoring = false` in `main.bicepparam` if you only want the IRM demo.
+
+### Updating a lab that's already running
+
+`deploy.sh` is safe to rerun over the running lab, which is how you add the monitoring pieces to a lab deployed before they existed. Deployments are incremental: resources that match the template are left as they are, and nothing outside the template (service groups, Site Recovery, goals, the recovery plan, the drill, the health model) is touched. When it finds the lab already there, the script:
+
+- stops if the booking VMs are failed over, because a redeploy would point the DNS records back at the zone 1 copies
+- reuses the SSH public key already on the VMs, the storefront's current allowed IP, and the `owner` and `expiresOn` tags, so none of those change by accident
+- shows only what would change, with a list of what to expect
+
+On the first update you should see **Create** for `rg-tix-monitoring` and its four resources, and **Modify** on `nsg-tix-web` for one new rule. Modify lines on properties Azure never reads back, such as a VM's custom data, are what-if noise. Type anything other than `yes` if you see a **Delete**, a change to a VM's image, size, zone or disks, or a change to the private DNS records.
+
+Azure refuses a real change to custom data or the SSH key on an existing VM. If that happens the update fails and the VM is left as it was (see the table below). The custom data comes from the `cloud-init/` files, so leave those files as they were when you deployed.
 
 ### If something fails
 
@@ -211,14 +283,23 @@ You should see the storefront answering from zones 1, 2 and 3 and every booking 
 | "ledger-unreachable" | Ledger VM still booting, or the NSG rule | `... --scripts "systemctl status tix-ledger"` on the ledger VM |
 | Page doesn't load at all | cloud-init still running, or your public IP changed | Wait, then redeploy with the new `TIXLAB_ALLOWED_SOURCE` |
 | `publish-runbook.sh` REST errors | Runtime environment API not available to you | Use the portal route in the script's header |
+| Updating a running lab fails with `PropertyChangeNotAllowed` (SSH key or `customData`) | The template now differs from what the VMs were built with | Don't force it. Put the `cloud-init/` files back as they were when you deployed, or pass the original key with `TIXLAB_SSH_PUBLIC_KEY` |
+| Availability test fails from every location | The NSG rule is missing, or bookings are down | Check `nsg-tix-web` has `Allow-HTTP-From-AppInsights-Availability`, then `scripts/break-fix.sh status` |
 
-## What this code doesn't do (see portal-setup.md)
+## What this code doesn't do
+
+IRM demo (see [portal-setup.md](portal-setup.md)):
 
 - Service groups, hierarchy and membership
 - Goals, exclusions and attestation
 - Site Recovery zone-to-zone on the ledger and API
 - Usage plan and enrolment (**starts IRM billing**)
 - Recovery plan, health model and drill (**billable artifacts**)
+
+Health models demo (see [health-models-setup.md](health-models-setup.md)):
+
+- The health model, its entities, signals and alerts (signals are billed per signal)
+- The model identity's Reader roles (`scripts/grant-healthmodel-access.sh`)
 
 ## Test status (10 December 2026)
 
@@ -231,3 +312,4 @@ You should see the storefront answering from zones 1, 2 and 3 and every booking 
 | Shell scripts | `bash -n` syntax check only |
 | `Update-TixDnsRecords.ps1`, `traffic-check.ps1` | **Not run.** No PowerShell in my workspace |
 | `publish-runbook.sh` REST calls | **Not run.** API shapes from Microsoft Learn, portal fallback included |
+| Monitoring additions (11 December 2026): `modules/monitoring.bicep`, the NSG rule, the `deploy.sh` checks for a running lab | **Not compiled or deployed.** Brackets checked and scripts `bash -n` checked only. `deploy.sh` builds, validates and runs a what-if before it asks |

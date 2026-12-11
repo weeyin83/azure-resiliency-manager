@@ -1,7 +1,7 @@
 # YouTube script: Does your Azure app survive losing a zone?
 
 **Working title:** Does Your Azure App Survive Losing a Zone? | Infrastructure Resiliency Manager Tested
-**Channel:** Techielass (Sarah Lean) · **Target length:** 9 to 10 minutes · **Written:** 10 December 2026 (replaces the 1 December version)
+**Channel:** Techielass (Sarah Lean) · **Target length:** about 10 minutes · **Written:** 10 December 2026 (replaces the 1 December version) · **Updated:** 11 December 2026: the drill now watches `hm-ceilidh-tickets`, the health model from the health models video
 
 ## Why this version is longer
 
@@ -16,11 +16,11 @@ That takes about three more minutes. You've confirmed a 10-minute video is fine,
 
 | | |
 |---|---|
-| Spoken words (lines marked SARAH, excluding [directions] and the ALT lines) | **1,203** |
-| Speech only at 140 / 150 words per minute | 8:36 / 8:01 |
+| Spoken words (lines marked SARAH, excluding [directions] and the ALT lines) | **1,244** |
+| Speech only at 140 / 150 words per minute | 8:53 / 8:18 |
 | Demo-only moments (title card, form fills, time-lapse, report) | 87 seconds |
-| Estimated runtime | **10:03** at 140 wpm · **9:28** at 150 wpm |
-| ALT lines (not counted; use only if they match the footage) | 87 words |
+| Estimated runtime | **10:20** at 140 wpm · **9:45** at 150 wpm |
+| ALT lines (not counted; use only if they match the footage) | 131 words |
 
 | Time (140 wpm) | Section | Words | Speech | Demo-only |
 |---|---|---|---|---|
@@ -31,9 +31,9 @@ That takes about three more minutes. You've confirmed a 10-minute video is fine,
 | 3:02 to 4:11 | Goals and posture | 143 | 61 s | 8 s |
 | 4:11 to 5:13 | Recommendations | 129 | 55 s | 6 s |
 | 5:13 to 6:21 | Recovery orchestration | 145 | 62 s | 6 s |
-| 6:21 to 8:35 | The drill | 229 | 98 s | 36 s |
-| 8:35 to 9:32 | Costs and limits | 132 | 57 s | 0 s |
-| 9:32 to 10:03 | Close | 63 | 27 s | 4 s |
+| 6:21 to 8:53 | The drill | 270 | 116 s | 36 s |
+| 8:53 to 9:49 | Costs and limits | 132 | 57 s | 0 s |
+| 9:49 to 10:20 | Close | 63 | 27 s | 4 s |
 
 ## The thread through the video
 
@@ -145,17 +145,25 @@ The NAT gateway is planted in the hook. It comes back as a shared dependency in 
 
 **SARAH:** An Availability Zone Down Drill simulates losing a zone by injecting faults into your own resources with Azure Chaos Studio. VMs shut down, a scale set loses that zone's instances, the load balancer stops sending traffic there and databases get a forced failover. Anything outside the drill's scope carries on as normal, which matters later.
 
-[DEMO] Drill definition, quick cuts: Basics (UK South Chaos Workspace) · Drills scope (ledger and API "via recovery plan") · Fault designer (public IP fault set to Exclude) · Monitoring (health model selected) · Overview showing Ready.
+[DEMO] Drill definition, quick cuts: Basics (UK South Chaos Workspace) · Drills scope (ledger and API "via recovery plan") · Fault designer (public IP fault set to Exclude) · Monitoring (`hm-ceilidh-tickets` selected) · Overview showing Ready.
 
-**SARAH:** It needs a usage plan, a recovery plan, and a health model or SLI to measure health. My booking VMs come in through the recovery plan, and I've excluded the public IP's network rule fault, because that would block every zone at once.
+**SARAH:** It needs a usage plan, a recovery plan, and a health model or SLI to measure health. I'm reusing one that goes red when customers can't book, and I'll show how I built it in a separate video. My booking VMs come in through the recovery plan, and I've excluded the public IP's network rule fault, because that would block every zone at once.
+
+[ALT, if the health models video is already out] **SARAH:** I'm reusing the health model from my health models video, linked up here, which goes red when customers can't book.
+
+[FALLBACK: if the Monitoring tab doesn't offer `hm-ceilidh-tickets`, build `hm-tix-zone-demo` (portal-setup C2), drop the health model sentence above and use the `hm-tix-zone-demo` ALT line in the fault window.]
 
 [DEMO] Execute drill > region UK South, zone 1 > Execute fault injection.
 
-[SPLIT SCREEN] Left: drill run details and the health model. Right: `traffic-check.py`. Time-lapse the fault window to about 15 seconds, with an on-screen clock.
+[SPLIT SCREEN] Left: drill run details, then `hm-ceilidh-tickets` in the Graph view (Storefront degraded, then Customer can book and the root unhealthy). Right: `traffic-check.py`. Time-lapse the fault window to about 15 seconds, with an on-screen clock.
 
-**SARAH:** This is an isolated lab, never production. I'm taking out zone one, and on the right a script checks the storefront and makes a booking every second. The storefront keeps answering from zones two and three, and the load balancer's probe health drops to about two thirds. Bookings stop straight away.
+[EDIT NOTE: the model turns red a few minutes after the checker shows bookings down. The availability test runs about once a minute across its five locations, retries before it reports a failure, and the signal averages over 5 minutes. Keep "Bookings stop straight away" over the checker, cut to the model when Customer can book changes, and leave the clock on screen so viewers see the gap.]
 
-[VERIFY ON THE DAY: keep "about two thirds" only if the health model shows it.]
+**SARAH:** This is an isolated lab, never production. I'm taking out zone one, and on the right a script checks the storefront and makes a booking every second. The storefront keeps answering from zones two and three, so the health model only marks it degraded, with the load balancer's probe health down to about two thirds. Bookings stop straight away, and a few minutes later the customer can book check goes red.
+
+[ALT, if you used `hm-tix-zone-demo`] **SARAH:** The storefront keeps answering from zones two and three, and the load balancer's probe health drops to about two thirds. Bookings stop straight away.
+
+[VERIFY ON THE DAY: keep "about two thirds" only if the Storefront's Health Probe Status signal shows it, and "a few minutes later" only if Customer can book goes red while bookings are still down. Write the delay in the runbook's results log.]
 
 [DEMO] Mark step as complete > Failover stage. Recovery job pauses at the manual step > acknowledge > group 1 completes > `dns-ledger` output "ledger.tix.internal: 10.42.2.10 -> ..." > group 2 > `dns-api` output. Speed up the waits.
 
@@ -179,7 +187,7 @@ The NAT gateway is planted in the hook. It comes back as a shared dependency in 
 
 **SARAH:** Then you reprotect, fail back when you're ready, end the run and download the report.
 
-### [8:35] Costs and limits
+### [8:53] Costs and limits
 
 [ON SCREEN] Three columns. FREE: posture, goals, recommendations. PAID (usage plan, hourly per service group): drills, recovery plans. WATCH OUT: enrolled + goals = billed.
 
@@ -187,13 +195,13 @@ The NAT gateway is planted in the hook. It comes back as a shared dependency in 
 
 **SARAH:** A few limits are worth knowing: five hundred resources and one drill per service group, new resources need a rediscover, and recommendations can lag by hours. And remember the NAT gateway. The drill never touched it, so this run tells me nothing about it. A drill tests what's in scope, and your dependencies and the people following the runbook need testing too.
 
-### [9:32] Close
+### [9:49] Close
 
 [ON SCREEN] Recap: 1. Group the app and set a zonal goal. 2. Fix, hand over, exclude or accept every gap. 3. Orchestrate the recovery and drill it.
 
 **SARAH:** So, back to those three questions. Posture showed me what would survive, the recommendations told me what to do about the rest, and the drill proved it with numbers. Group your app, set a zonal goal, deal with every gap on purpose, then drill it. The posture view's free, so start there. The Bicep's linked below, and drop your questions in the comments.
 
-[ON SCREEN] End screen with the Techielass logo, links and a related-video slot.
+[ON SCREEN] End screen with the Techielass logo, links and a related-video slot (the health models video once it's live).
 
 ---
 
@@ -221,8 +229,10 @@ Source names refer to `01-research/sources.md`.
 | Readiness checks every 24 hours and on demand; zonal only | Execute failover and reprotect; support matrix | Documented |
 | Faults per resource type; Chaos Studio underneath | Drills support matrix | Documented |
 | Usage plan, recovery plan, and health model or SLI needed | Define a zone down drill | Documented |
+| Reusing a health model that goes red when customers can't book | Health models video lab: `hm-ceilidh-tickets` and its Customer can book availability test | Lab design. **Check the drill's Monitoring tab offers it** (runbook Q10) |
 | Runbooks and manual step run inside the drill's failover stage | Not documented | **Verify in rehearsal** (ALT line ready) |
-| Probe health drops to about two thirds | Expected from 1 of 3 instances down | **Verify on the day** |
+| Storefront only degraded; probe health drops to about two thirds | Expected from 1 of 3 instances down; the model's thresholds (degraded below 100, unhealthy below 34) | **Verify on the day** |
+| Customer can book goes red a few minutes after bookings stop | Availability test every 5 minutes from 5 locations, retries before failing; 5-minute signal window | **Verify on the day** (runbook Q7) |
 | Downtime [X], lost bookings [Y] | `traffic-check.py` summary from the recorded run | Fill in |
 | Billing from 1 December 2026, hourly per service group; goals + enrolment billed | Billing and pricing | Documented. **Rate not published where I could read it** |
 | Site Recovery $25 per protected VM per month after 31 days free | Site Recovery pricing | Documented (list price, USD) |

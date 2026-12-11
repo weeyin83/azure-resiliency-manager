@@ -8,7 +8,7 @@ Role names come from Microsoft Learn (October to November 2026), and the docs ar
 
 | Task | Role | Scope | Temporary? |
 |---|---|---|---|
-| Deploy the Bicep (6 resource groups and their resources) | **Contributor** | Lab subscription. Or ask an admin to pre-create the six resource groups and grant Contributor on those only | Yes |
+| Deploy the Bicep (7 resource groups and their resources, including `rg-tix-monitoring` for the health models demo) | **Contributor** | Lab subscription. Or ask an admin to pre-create the seven resource groups and grant Contributor on those only | Yes |
 | Bicep assigns Reader and Private DNS Zone Contributor to the Automation identity | **Role Based Access Control Administrator**, constrained to those two roles if your org uses conditions | `rg-tix-booking`, `rg-tix-failover`, the `tix.internal` zone | Yes. Or set `assignAutomationRoles = false` and have an admin do it |
 | Register resource providers | Contributor covers `*/register/action` | Lab subscription | No, one-off |
 | Create the three service groups | **Service Group Contributor** on the parent you create under. Creating children of `Events business` is covered once you own it | Root, or a delegated parent | Yes |
@@ -34,7 +34,7 @@ Role names come from Microsoft Learn (October to November 2026), and the docs ar
 | Recovery plan `rp-tix-zonal` (system-assigned) | Portal | **Automation Job Operator** | `aa-tix-recovery` |
 | | | To add failed-over VMs back to the service group: role not documented. **Option A:** nothing, and add them by hand. **Option B:** Service Group Contributor on Ceilidh Tickets + Contributor on the empty `rg-tix-failover` | See portal-setup C3 |
 | Drill `drill-tix-zone` (system-assigned) | Portal | Whatever **Assess role assignment readiness** assigns. It reads service group resources, runs the recovery plan, writes monitoring data and injects faults | **Review the list before execution** |
-| Health model `hm-tix-zone-demo` (system-assigned) | Portal | **Reader** (not assigned automatically) | `rg-tix-web`, `rg-tix-booking`, `rg-tix-failover` |
+| Health model `hm-tix-zone-demo`, or `hm-ceilidh-tickets` if you built it for the health models demo (system-assigned) | Portal | **Reader** (not assigned automatically) | `rg-tix-web`, `rg-tix-booking`, `rg-tix-failover`. For `hm-ceilidh-tickets`, see the health models section below |
 
 Review what the drill assigned: drill > **Settings > Identity and permissions > View details**. Screenshot it for the runbook. It's useful evidence of the blast radius, and it's your list for cleanup.
 
@@ -45,6 +45,31 @@ The DNS runbook could have been simpler with Contributor on everything. Instead 
 - change records in one DNS zone
 
 It can't start, stop or change a VM, so a bug in it can't make an outage worse.
+
+## Health models demo
+
+Everything above covers the lab and the IRM demo. The health models demo needs much less.
+
+| Task | Role | Scope |
+|---|---|---|
+| Create and edit the health model | Contributor (Microsoft Learn's minimum for create and manage) | `rg-tix-monitoring` |
+| View the model | Reader | The model |
+| Grant the model's identity its roles (`scripts/grant-healthmodel-access.sh`) | Owner or Role Based Access Control Administrator | The lab resource groups |
+| Save a signal's data source in the designer | At least Reader on the target resource | Each resource |
+| `scripts/break-fix.sh` (run-command, VM stop and start) | Virtual Machine Contributor (or Contributor) | `rg-tix-web`, `rg-tix-booking` |
+
+Microsoft Learn says the model's identity needs **Reader** on the resources it represents and **Monitoring Reader** on any Log Analytics or Azure Monitor workspace its signals query, and that **Azure doesn't assign these automatically**.
+
+| Identity | Role | Scope | Why |
+|---|---|---|---|
+| `hm-ceilidh-tickets` (system-assigned) | Reader | `rg-tix-web`, `rg-tix-booking`, `rg-tix-data`, `rg-tix-platform` | Discovery and metric signals |
+| | Reader | `rg-tix-monitoring` | The Application Insights Availability metric |
+| | Reader | `rg-tix-failover` | So the model still sees the booking VMs after an IRM drill fails them over |
+| | Monitoring Reader (optional) | `log-tix-lab` | Only for the optional log signal |
+
+`scripts/grant-healthmodel-access.sh` does all of this (`--with-logs` adds Monitoring Reader). Role assignments can take a few minutes to apply, and discovery runs every 5 minutes, so allow 10 minutes before deciding something's wrong. Microsoft doesn't document whether the identity also needs a role on the service group itself; if discovery stays empty, see fallback F1 in `health-models-setup.md`.
+
+The health models demo doesn't need the IRM usage plan, or any Site Recovery or Automation roles. Health models are billed by Azure Monitor, per signal.
 
 ## Making it temporary
 

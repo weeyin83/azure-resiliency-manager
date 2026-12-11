@@ -18,6 +18,10 @@
 //
 // Both subnets are private (no default outbound access). Outbound comes only
 // from the NAT gateway. The Site Recovery agent on the booking VMs needs it.
+//
+// 3. For the health models demo, one extra inbound rule lets Application
+//    Insights availability tests reach the storefront on port 80. It's defined
+//    here, inside the NSG, so redeploying the lab never removes it.
 // ============================================================================
 
 param location string
@@ -32,6 +36,9 @@ param ledgerPrivateIp string
 param apiPrivateIp string
 param tags object
 
+@description('Add the inbound rule that lets Application Insights availability tests reach the storefront (health models demo).')
+param allowAvailabilityTests bool = false
+
 var vnetName = 'vnet-${prefix}'
 var natName = 'ng-${prefix}-shared'
 
@@ -42,7 +49,8 @@ resource nsgWeb 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
   location: location
   tags: tags
   properties: {
-    securityRules: [
+    // concat() keeps the availability test rule optional without changing the others.
+    securityRules: concat([
       {
         name: 'Allow-HTTP-From-Presenter'
         properties: {
@@ -57,6 +65,26 @@ resource nsgWeb 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
           destinationPortRange: '80'
         }
       }
+    ], allowAvailabilityTests ? [
+      {
+        // Microsoft's availability test agents use SHARED IP addresses, so other
+        // customers' tests could reach this endpoint too. Fine for a lab with no
+        // real data. The test sends an X-Customer-InstanceId header a real app
+        // could check.
+        name: 'Allow-HTTP-From-AppInsights-Availability'
+        properties: {
+          description: 'Health models demo: Application Insights availability tests (shared Microsoft IPs).'
+          priority: 110
+          direction: 'Inbound'
+          access: 'Allow'
+          protocol: 'Tcp'
+          sourceAddressPrefix: 'ApplicationInsightsAvailability'
+          sourcePortRange: '*'
+          destinationAddressPrefix: webSubnetPrefix
+          destinationPortRange: '80'
+        }
+      }
+    ] : [], [
       {
         name: 'Allow-LB-Health-Probes'
         properties: {
@@ -85,7 +113,7 @@ resource nsgWeb 'Microsoft.Network/networkSecurityGroups@2024-05-01' = {
           destinationPortRange: '*'
         }
       }
-    ]
+    ])
   }
 }
 

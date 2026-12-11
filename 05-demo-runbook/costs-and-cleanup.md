@@ -35,7 +35,7 @@ The NAT gateway costs more than any single VM, and it's there to make a point ab
 | Site Recovery, 2 protected VMs | $25/month each, **free for the first 31 days** | $0 | $0 |
 | Site Recovery replica disks, 2 x E4 equivalent | $2.40/month each | $0.16 | $1.10 |
 | Cache storage and recovery point snapshots | Per GB used. Tiny for 30 GB disks with little churn | pennies | pennies |
-| Health model, 3 metric signals | $0.30 per signal per month. Resource Health signals are free | $0.03 | $0.21 |
+| Health model `hm-tix-zone-demo`, 3 metric signals (**only if you build it**; reusing `hm-ceilidh-tickets` costs nothing extra here) | $0.30 per signal per month. Resource Health signals are free | $0.03 | $0.21 |
 | Log Analytics (created by the drill) | $2.30/GB after 5 GB a month free per billing account | ~$0 | ~$0 |
 | Automation runbook minutes | 500 free minutes a month. A DNS runbook run takes about a minute | $0 | $0 |
 | Chaos Studio, **if** IRM drill faults meter through it (not documented) | $0.10 per action-minute. About 4 fault targets x 10 minutes = **$4.00 (about £3.08) per run**. At 30 minutes it's $12 | $4 per run | $8 for 2 runs |
@@ -44,6 +44,8 @@ The NAT gateway costs more than any single VM, and it's there to make a point ab
 **Lab plus extras, excluding IRM and Chaos:** about **$5.48 (£4.22) a day**, or **$38.38 (£29.51) a week**.
 
 **For the 3.5-day recording window** (Day 0 afternoon to Day 3 evening): about **$19.21 (£14.77)**, plus Chaos if it applies, plus IRM.
+
+**With the health models demo's monitoring pieces** (deployed with the lab by default): drop the $0.03 `hm-tix-zone-demo` line and add about $1.02 (£0.78) a day for the availability test and about 30 metric signals. That makes about **$6.47 (£4.98) a day**, **$45.31 (£34.84) a week**, or **$22.66 (£17.42)** for the 3.5-day window, plus Chaos and IRM. Set `deployMonitoring = false` if you only want the IRM demo.
 
 **IRM:** enrol on the morning of Day 2 and unenrol when Day 3's restore is done. That's about 31 hours, or **0.0425 of a month**. At a monthly rate of R, that's R x 0.0425. Only Ceilidh Tickets is enrolled. The parent and platform groups keep their goals for free.
 
@@ -93,7 +95,8 @@ The IRM charge and the underlying resource costs are **separate**. IRM bills for
 | **Failed-over VMs and their disks** | `rg-tix-failover` | Easy to forget if the last thing you did was a failover |
 | Replica disks and cache storage | `rg-tix-resilience` / wherever Site Recovery put them | Created by Site Recovery, not by Bicep |
 | Chaos Workspace, Log Analytics, Automation | `AzureResilienceManagementDrills` (or the group you chose) | Created by the drill |
-| Health model metric signals | `rg-tix-resilience` | Small, but monthly |
+| Health model metric signals | `rg-tix-monitoring` for `hm-ceilidh-tickets`, or `rg-tix-resilience` if you built `hm-tix-zone-demo` | Small, but monthly |
+| Availability test, Application Insights, Log Analytics workspace | `rg-tix-monitoring` | The test bills every run until it's deleted. `cleanup.sh` removes this group in stage 4 |
 | SQL Basic | `rg-tix-data` | Small, but monthly |
 
 ## 7. Cleanup order
@@ -104,12 +107,14 @@ Run `04-demo-environment/scripts/cleanup.sh` with `INITIALS=<i>`. It asks before
 2. **Stop IRM billing:** end any drill run and delete the drill, delete the recovery plan, remove the usage plan enrolment, delete the usage plan resource.
 3. **Undo Site Recovery:** disable replication on both VMs. A vault with replicated items can't be deleted, and disabling removes the replica disks.
 4. **Delete the service groups**, children first: Ceilidh Tickets and Shared platform, then Events business. This never deletes member resources.
-5. **Delete the resource groups:** web, booking, failover and data first, then resilience and platform. The app's NICs sit on the platform VNet, so platform goes last.
+5. **Delete the resource groups:** monitoring, web, booking, failover and data first, then resilience and platform. The app's NICs sit on the platform VNet, so platform goes last.
 6. **Drill assets group:** check it only holds this lab's resources, then delete it.
 7. **Leftovers:**
    - role assignments for deleted identities (shown as *Identity not found*)
    - your temporary presenter roles
    - the local SSH key `~/.ssh/tixlab_ed25519`
    - Cost Management the next day
+
+8. **Monitoring:** `cleanup.sh` removes the health model's role assignments in stage 1 and `rg-tix-monitoring` in stage 4, so run it only once both videos are recorded.
 
 Manual equivalents for each step are in the script's comments.
